@@ -11,29 +11,29 @@ interface SwipeHintProps {
 
 const config = {
   correct: {
-    title: 'Swipe RIGHT',
-    description: 'Definition MATCHES the word',
+    title: 'Swipe RIGHT · Matches',
+    description: 'The definition fits the word',
     direction: 'RIGHT →',
     icon: 'check' as const,
-    color: Colors.success,
-    background: 'rgba(52, 211, 153, 0.20)',
-    border: 'rgba(52, 211, 153, 0)',
-    iconBorder: 'rgba(52, 211, 153, 0)',
+    color: Colors.primaryLight,
+    background: Colors.primaryDim,
+    border: 'transparent',
+    iconBorder: 'transparent',
   },
   wrong: {
-    title: 'Swipe LEFT',
-    description: 'Definition does NOT match the word',
+    title: "Swipe LEFT · Doesn't match",
+    description: "The definition doesn't fit the word",
     direction: '← LEFT',
     icon: 'x' as const,
-    color: Colors.error,
-    background: 'rgba(248, 113, 113, 0.20)',
-    border: 'rgba(248, 113, 113, 0)',
-    iconBorder: 'rgba(248, 113, 113, 0)',
+    color: Colors.primaryLight,
+    background: Colors.primaryDim,
+    border: 'transparent',
+    iconBorder: 'transparent',
   },
 } as const;
 
 export default function SwipeHint({ variant, style }: SwipeHintProps) {
-  const { title, description, direction, icon, color, background, border, iconBackground, iconBorder } = config[variant];
+  const { title, description, direction, icon, color, background, border, iconBorder } = config[variant];
 
   return (
     <View style={[styles.container, { backgroundColor: background, borderColor: border }, style]}>

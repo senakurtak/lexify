@@ -2,7 +2,8 @@ import { Feather } from '@expo/vector-icons';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { BorderRadius, Colors, FontFamily, FontSize, LetterSpacing, Spacing } from '../constants/tokens';
 
-type Variant = 'correct' | 'wrong';
+// correct/wrong = answer feedback ("Nice!" / "Oops"); match/noMatch = swipe direction labels
+type Variant = 'correct' | 'wrong' | 'match' | 'noMatch';
 type Size = 'default' | 'large';
 
 interface BadgeProps {
@@ -13,18 +14,32 @@ interface BadgeProps {
 
 const config = {
   correct: {
-    label: 'CORRECT',
+    label: 'NICE!',
     icon: 'check' as const,
     color: Colors.success,
     background: 'rgba(52, 211, 153, 0.18)',
     border: 'rgba(52, 211, 153, 0.45)',
   },
   wrong: {
-    label: 'WRONG',
+    label: 'OOPS',
     icon: 'x' as const,
     color: Colors.error,
     background: 'rgba(248, 113, 113, 0.18)',
     border: 'rgba(248, 113, 113, 0.45)',
+  },
+  match: {
+    label: 'MATCHES',
+    icon: 'check' as const,
+    color: Colors.primaryLight,
+    background: Colors.primaryDim,
+    border: Colors.primaryGlow,
+  },
+  noMatch: {
+    label: "DOESN'T MATCH",
+    icon: 'x' as const,
+    color: Colors.primaryLight,
+    background: Colors.primaryDim,
+    border: Colors.primaryGlow,
   },
 } as const;
 

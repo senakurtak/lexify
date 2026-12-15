@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -35,8 +36,6 @@ export default function GameScreen() {
     useGame();
   const hasAnsweredRef = useRef(false);
   const translateX = useSharedValue(0);
-  // 1 when correct answer is swipe-right (isMatch), -1 when correct is swipe-left
-  const correctDir = useSharedValue(currentQuestion?.isMatch ? 1 : -1);
   // 0 = idle, 1 = correct feedback, -1 = wrong feedback
   const feedbackValue = useSharedValue(0);
 
@@ -44,7 +43,6 @@ export default function GameScreen() {
     hasAnsweredRef.current = false;
     translateX.value = 0;
     feedbackValue.value = 0;
-    if (currentQuestion) correctDir.value = currentQuestion.isMatch ? 1 : -1;
   }, [questionIndex]);
 
   useEffect(() => {
@@ -66,25 +64,22 @@ export default function GameScreen() {
     ],
   }));
 
-  const correctHintStyle = useAnimatedStyle(() => {
-    const drag = translateX.value * correctDir.value;
-    return { opacity: interpolate(drag, [0, HINT_ACTIVE_AT], [0.35, 1], Extrapolation.CLAMP) };
-  });
+  // Direction-based and answer-agnostic: highlight the side the user is dragging toward.
+  const matchHintStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(translateX.value, [0, HINT_ACTIVE_AT], [0.35, 1], Extrapolation.CLAMP),
+  }));
 
-  const wrongHintStyle = useAnimatedStyle(() => {
-    const drag = -(translateX.value * correctDir.value);
-    return { opacity: interpolate(drag, [0, HINT_ACTIVE_AT], [0.35, 1], Extrapolation.CLAMP) };
-  });
+  const noMatchHintStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(-translateX.value, [0, HINT_ACTIVE_AT], [0.35, 1], Extrapolation.CLAMP),
+  }));
 
-  const correctBadgeStyle = useAnimatedStyle(() => {
-    const dragOpacity = interpolate(translateX.value, [0, 80], [0, 1], Extrapolation.CLAMP);
-    return { opacity: Math.max(dragOpacity, feedbackValue.value === 1 ? 1 : 0) };
-  });
+  const matchTagStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(translateX.value, [0, 80], [0, 1], Extrapolation.CLAMP),
+  }));
 
-  const wrongBadgeStyle = useAnimatedStyle(() => {
-    const dragOpacity = interpolate(translateX.value, [-80, 0], [1, 0], Extrapolation.CLAMP);
-    return { opacity: Math.max(dragOpacity, feedbackValue.value === -1 ? 1 : 0) };
-  });
+  const noMatchTagStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(translateX.value, [-80, 0], [1, 0], Extrapolation.CLAMP),
+  }));
 
   if (!currentQuestion) return null;
 
@@ -92,6 +87,9 @@ export default function GameScreen() {
   // Show feedback badge for FEEDBACK_DURATION ms, then fly card off screen.
   function triggerFeedback(isCorrect: boolean, flyRight: boolean) {
     feedbackValue.value = isCorrect ? 1 : -1;
+    Haptics.notificationAsync(
+      isCorrect ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
+    ).catch(() => {});
     setTimeout(() => {
       translateX.value = withTiming(flyRight ? 500 : -500, { duration: Duration.normal }, () => {
         'worklet';
@@ -113,12 +111,13 @@ export default function GameScreen() {
     submitAnswer(false);
   }
 
-  function handleButtonPress(direction: 'correct' | 'wrong') {
+  function handleButtonPress(choice: 'match' | 'noMatch') {
     if (hasAnsweredRef.current) return;
     hasAnsweredRef.current = true;
-    const isCorrect = (direction === 'correct') === currentQuestion!.isMatch;
-    const flyRight = isCorrect;
-    triggerFeedback(isCorrect, flyRight);
+    const saidMatch = choice === 'match';
+    const isCorrect = saidMatch === currentQuestion!.isMatch;
+    // Card flies in the direction of the chosen button, same as a swipe would.
+    triggerFeedback(isCorrect, saidMatch);
   }
 
   return (
@@ -139,13 +138,13 @@ export default function GameScreen() {
 
       {/* Swipe direction hints */}
       <View style={styles.hintsRow}>
-        <Animated.View style={[styles.hint, wrongHintStyle]}>
-          <Feather name="x" size={11} color={Colors.error} />
-          <Text style={[styles.hintText, { color: Colors.error }]}>WRONG</Text>
+        <Animated.View style={[styles.hint, noMatchHintStyle]}>
+          <Feather name="x" size={11} color={Colors.primaryLight} />
+          <Text style={[styles.hintText, { color: Colors.primaryLight }]}>{"DOESN'T MATCH"}</Text>
         </Animated.View>
-        <Animated.View style={[styles.hint, correctHintStyle]}>
-          <Text style={[styles.hintText, { color: Colors.success }]}>CORRECT</Text>
-          <Feather name="check" size={11} color={Colors.success} />
+        <Animated.View style={[styles.hint, matchHintStyle]}>
+          <Text style={[styles.hintText, { color: Colors.primaryLight }]}>MATCHES</Text>
+          <Feather name="check" size={11} color={Colors.primaryLight} />
         </Animated.View>
       </View>
 
@@ -163,8 +162,8 @@ export default function GameScreen() {
             isMatch={currentQuestion.isMatch}
             translateX={translateX}
             feedbackValue={feedbackValue}
-            correctBadgeStyle={correctBadgeStyle}
-            wrongBadgeStyle={wrongBadgeStyle}
+            matchTagStyle={matchTagStyle}
+            noMatchTagStyle={noMatchTagStyle}
             onSwipe={handleSwipe}
           />
         </Animated.View>
@@ -173,20 +172,20 @@ export default function GameScreen() {
       {/* Action buttons */}
       <View style={styles.bottomRow}>
         <TouchableOpacity
-          style={[styles.actionBtn, styles.wrongBtn]}
-          onPress={() => handleButtonPress('wrong')}
+          style={styles.actionBtn}
+          onPress={() => handleButtonPress('noMatch')}
           activeOpacity={0.8}
         >
-          <Feather name="x" size={18} color={Colors.error} />
-          <Text style={[styles.actionBtnText, { color: Colors.error }]}>Wrong</Text>
+          <Feather name="x" size={18} color={Colors.primaryLight} />
+          <Text style={styles.actionBtnText}>{"Doesn't match"}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.actionBtn, styles.correctBtn]}
-          onPress={() => handleButtonPress('correct')}
+          style={styles.actionBtn}
+          onPress={() => handleButtonPress('match')}
           activeOpacity={0.8}
         >
-          <Text style={[styles.actionBtnText, { color: Colors.success }]}>Correct</Text>
-          <Feather name="check" size={18} color={Colors.success} />
+          <Text style={styles.actionBtnText}>Matches</Text>
+          <Feather name="check" size={18} color={Colors.primaryLight} />
         </TouchableOpacity>
       </View>
     </View>
@@ -276,16 +275,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing[4],
     borderRadius: BorderRadius['2xl'],
     borderWidth: 1,
-  },
-  wrongBtn: {
-    backgroundColor: Colors.errorDim,
-    borderColor: Colors.error + '40',
-  },
-  correctBtn: {
-    backgroundColor: Colors.successDim,
-    borderColor: Colors.success + '40',
+    backgroundColor: Colors.primaryDim,
+    borderColor: Colors.primary + '40',
   },
   actionBtnText: {
+    color: Colors.primaryLight,
     fontFamily: FontFamily.displaySemibold,
     fontSize: FontSize.base,
     letterSpacing: LetterSpacing.wide,
