@@ -30,12 +30,12 @@ interface SwipeCardProps {
   isMatch: boolean;
   translateX: SharedValue<number>;
   feedbackValue: SharedValue<number>;
-  correctBadgeStyle: AnimatedStyle<ViewStyle>;
-  wrongBadgeStyle: AnimatedStyle<ViewStyle>;
+  matchTagStyle: AnimatedStyle<ViewStyle>;
+  noMatchTagStyle: AnimatedStyle<ViewStyle>;
   onSwipe?: (isCorrect: boolean, swipedRight: boolean) => void;
 }
 
-export default function SwipeCard({ word, partOfSpeech, definition, isMatch, translateX, feedbackValue, correctBadgeStyle, wrongBadgeStyle, onSwipe }: SwipeCardProps) {
+export default function SwipeCard({ word, partOfSpeech, definition, isMatch, translateX, feedbackValue, matchTagStyle, noMatchTagStyle, onSwipe }: SwipeCardProps) {
   const translateY = useSharedValue(0);
 
   function handleSwipe(isCorrect: boolean, swipedRight: boolean) {
@@ -72,13 +72,17 @@ export default function SwipeCard({ word, partOfSpeech, definition, isMatch, tra
   const cardBorderStyle = useAnimatedStyle(() => {
     if (feedbackValue.value === 1) return { borderColor: Colors.success, borderWidth: 1 };
     if (feedbackValue.value === -1) return { borderColor: Colors.error, borderWidth: 1 };
-    const normalizedDrag = (isMatch ? 1 : -1) * translateX.value;
-    const borderColor =
-      normalizedDrag >= 0
-        ? interpolateColor(normalizedDrag, [0, SWIPE_THRESHOLD], [Colors.border, Colors.success])
-        : interpolateColor(-normalizedDrag, [0, SWIPE_THRESHOLD], [Colors.border, Colors.error]);
+    // While dragging, tint the border neutrally: it must not reveal the right answer.
+    const borderColor = interpolateColor(
+      Math.abs(translateX.value),
+      [0, SWIPE_THRESHOLD],
+      [Colors.border, Colors.primary],
+    );
     return { borderColor, borderWidth: 1 };
   });
+
+  const niceStyle = useAnimatedStyle(() => ({ opacity: feedbackValue.value === 1 ? 1 : 0 }));
+  const oopsStyle = useAnimatedStyle(() => ({ opacity: feedbackValue.value === -1 ? 1 : 0 }));
 
   return (
     <GestureDetector gesture={pan}>
@@ -89,11 +93,23 @@ export default function SwipeCard({ word, partOfSpeech, definition, isMatch, tra
           <View style={styles.divider} />
           <Text style={styles.definition}>{definition}</Text>
 
-          <Animated.View style={[styles.badge, styles.correctBadge, correctBadgeStyle]}>
-            <Badge variant="correct" size="large" />
+
+          {/* Answer feedback (user-facing): Nice! / Oops */}
+          <View style={styles.feedbackSlot}>
+            <Animated.View style={[styles.feedbackBadge, niceStyle]}>
+              <Badge variant="correct" size="large" />
+            </Animated.View>
+            <Animated.View style={[styles.feedbackBadge, oopsStyle]}>
+              <Badge variant="wrong" size="large" />
+            </Animated.View>
+          </View>
+
+          {/* Swipe direction labels (definition-facing): Matches / Doesn't match */}
+          <Animated.View style={[styles.badge, styles.matchTag, matchTagStyle]}>
+            <Badge variant="match" />
           </Animated.View>
-          <Animated.View style={[styles.badge, styles.wrongBadge, wrongBadgeStyle]}>
-            <Badge variant="wrong" size="large" />
+          <Animated.View style={[styles.badge, styles.noMatchTag, noMatchTagStyle]}>
+            <Badge variant="noMatch" />
           </Animated.View>
         </Animated.View>
       </Animated.View>
@@ -136,10 +152,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: Spacing[7],
   },
-  correctBadge: {
+  matchTag: {
     right: Spacing[6],
   },
-  wrongBadge: {
+  noMatchTag: {
     left: Spacing[6],
+  },
+  feedbackSlot: {
+    height: 48,
+    marginTop: Spacing[5],
+  },
+  feedbackBadge: {
+    position: 'absolute',
+    left: 0,
   },
 });
